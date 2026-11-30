@@ -24,3 +24,6 @@ Thumbs.db
 
 # 日志
 *.log
+
+# 本机的 AI 工作记录，不需要上传
+.workbuddy/
