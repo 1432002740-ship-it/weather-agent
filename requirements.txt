@@ -1,0 +1,16 @@
+# Web 框架
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+
+# Agent 框架：版本锁死，避免以后 pip 装到不兼容的新版本
+langchain==0.3.27
+langchain-openai==0.2.14
+
+# 读 .env 配置
+python-dotenv>=1.0,<2.0
+
+# HTTP 客户端（查天气用）
+httpx>=0.27,<1.0
+
+# 测试
+pytest>=8.0,<9.0

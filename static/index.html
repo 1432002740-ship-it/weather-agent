@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>天气小助手</title>
+<style>
+  :root {
+    --sky: #0ea5e9;
+    --sky-dark: #0284c7;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --warm: #f97316;
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    background:
+      radial-gradient(1100px 500px at 15% -10%, #dbeafe 0%, transparent 60%),
+      radial-gradient(900px 500px at 95% 0%, #e0f2fe 0%, transparent 55%),
+      var(--bg);
+  }
+
+  .shell {
+    width: 100%;
+    max-width: 760px;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: 0 16px;
+  }
+
+  /* ---------------- 顶栏 ---------------- */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 4px 14px;
+    flex: none;
+  }
+
+  .logo {
+    width: 42px; height: 42px;
+    border-radius: 13px;
+    display: grid; place-items: center;
+    background: linear-gradient(145deg, #38bdf8, #0284c7);
+    box-shadow: 0 6px 16px rgba(2, 132, 199, .28);
+    flex: none;
+  }
+  .logo svg { width: 24px; height: 24px; }
+
+  .titles h1 { font-size: 17px; margin: 0; letter-spacing: .2px; }
+  .titles p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+  .status {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(255,255,255,.7);
+    border: 1px solid var(--line);
+    padding: 5px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
+  .dot.off { background: #f59e0b; }
+
+  /* ---------------- 对话区 ---------------- */
+  #chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 2px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    scroll-behavior: smooth;
+  }
+  #chat::-webkit-scrollbar { width: 6px; }
+  #chat::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+  .row { display: flex; gap: 10px; align-items: flex-start; }
+  .row.user { flex-direction: row-reverse; }
+
+  .avatar {
+    width: 30px; height: 30px; border-radius: 10px; flex: none;
+    display: grid; place-items: center; font-size: 14px;
+    background: #e0f2fe; color: var(--sky-dark);
+  }
+  .row.user .avatar { background: #e2e8f0; color: #475569; }
+
+  .bubble {
+    max-width: 82%;
+    padding: 12px 14px;
+    border-radius: var(--radius);
+    font-size: 14.5px;
+    line-height: 1.72;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+  .row.bot .bubble {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-top-left-radius: 6px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, .04);
+  }
+  .row.user .bubble {
+    background: linear-gradient(145deg, #38bdf8, #0284c7);
+    color: #fff;
+    border-top-right-radius: 6px;
+    box-shadow: 0 4px 14px rgba(2, 132, 199, .25);
+  }
+  .bubble strong { font-weight: 600; }
+  .row.bot .bubble.error { border-color: #fed7aa; background: #fffbeb; color: #92400e; }
+
+  /* ---------------- 天气卡片 ---------------- */
+  /* 卡片是 HTML 结构，必须关掉气泡继承来的 pre-wrap，
+     否则模板字符串里的换行和缩进会被渲染成大量空白，卡片被撑得极高 */
+  .weather-card, .weather-card * { white-space: normal; }
+
+  .weather-card {
+    background: linear-gradient(160deg, #0ea5e9 0%, #0369a1 100%);
+    color: #fff;
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-top: 10px;
+    box-shadow: 0 8px 22px rgba(3, 105, 161, .25);
+  }
+  .wc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .wc-city { font-size: 15px; font-weight: 600; }
+  .wc-region { font-size: 11.5px; opacity: .8; margin-top: 2px; }
+  .wc-temp { font-size: 40px; font-weight: 300; line-height: 1; letter-spacing: -2px; }
+  .wc-temp span { font-size: 16px; font-weight: 400; vertical-align: top; margin-left: 2px; }
+  .wc-cond { font-size: 13px; text-align: right; opacity: .95; }
+
+  .wc-meta {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-top: 14px;
+    font-size: 11.5px;
+  }
+  .wc-meta div { opacity: .9; }
+  .wc-meta b { display: block; font-size: 13px; font-weight: 600; opacity: 1; margin-top: 1px; }
+
+  .wc-days {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,.22);
+  }
+  .wc-day { text-align: center; font-size: 11.5px; }
+  .wc-day .d { opacity: .8; }
+  .wc-day .t { font-weight: 600; font-size: 13px; margin: 2px 0; }
+
+  .umbrella {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(255,255,255,.18);
+    padding: 3px 9px; border-radius: 999px;
+    font-size: 11.5px; margin-top: 10px;
+  }
+
+  /* ---------------- 空状态 ---------------- */
+  .empty { text-align: center; padding: 8vh 10px 0; }
+  .empty .big {
+    font-size: 22px; font-weight: 600; letter-spacing: .3px;
+  }
+  .empty .sub { color: var(--muted); font-size: 13.5px; margin-top: 8px; line-height: 1.7; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 20px; }
+  .chip {
+    background: #fff; border: 1px solid var(--line); color: #334155;
+    padding: 8px 13px; border-radius: 999px; font-size: 12.5px; cursor: pointer;
+    transition: .18s;
+  }
+  .chip:hover { border-color: var(--sky); color: var(--sky-dark); transform: translateY(-1px); }
+
+  /* ---------------- 输入区 ---------------- */
+  .composer {
+    flex: none;
+    padding: 10px 0 calc(14px + env(safe-area-inset-bottom));
+  }
+  .input-box {
+    display: flex; align-items: flex-end; gap: 8px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 8px 8px 8px 16px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, .06);
+    transition: border-color .18s, box-shadow .18s;
+  }
+  .input-box:focus-within { border-color: #7dd3fc; box-shadow: 0 6px 24px rgba(14,165,233,.14); }
+
+  textarea {
+    flex: 1; border: 0; outline: 0; resize: none;
+    font: inherit; font-size: 14.5px; line-height: 1.5;
+    max-height: 120px; padding: 8px 0; background: transparent; color: var(--ink);
+  }
+  textarea::placeholder { color: #94a3b8; }
+
+  .send {
+    width: 38px; height: 38px; border: 0; border-radius: 12px; flex: none;
+    background: linear-gradient(145deg, #38bdf8, #0284c7);
+    color: #fff; cursor: pointer; display: grid; place-items: center;
+    transition: .18s;
+  }
+  .send:hover { filter: brightness(1.05); }
+  .send:disabled { opacity: .45; cursor: not-allowed; }
+  .send svg { width: 18px; height: 18px; }
+
+  .tip { text-align: center; font-size: 11px; color: #94a3b8; margin-top: 8px; }
+
+  /* ---------------- 打字动画 ---------------- */
+  .typing { display: flex; gap: 4px; padding: 4px 0; }
+  .typing i {
+    width: 6px; height: 6px; border-radius: 50%; background: #94a3b8;
+    animation: blink 1.2s infinite;
+  }
+  .typing i:nth-child(2) { animation-delay: .2s; }
+  .typing i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+
+  @media (max-width: 520px) {
+    .shell { padding: 0 10px; }
+    .bubble { max-width: 88%; }
+    .wc-temp { font-size: 34px; }
+    .wc-meta { grid-template-columns: repeat(2, 1fr); }
+    .titles p { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="9" cy="9" r="3.2" />
+        <path d="M9 2.5v1.6M9 13.9v1.6M2.5 9h1.6M13.9 9h1.6M4.4 4.4l1.1 1.1M12.5 12.5l1.1 1.1M13.6 4.4l-1.1 1.1M5.5 12.5l-1.1 1.1" />
+        <path d="M12.5 19.5h6a2.5 2.5 0 0 0 .2-5 3.6 3.6 0 0 0-6.9-.6 2.8 2.8 0 0 0 .7 5.6z" />
+      </svg>
+    </div>
+    <div class="titles">
+      <h1>天气小助手</h1>
+      <p>查天气 · 给建议 · 由 Agent 驱动</p>
+    </div>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">检查中</span></div>
+  </header>
+
+  <div id="chat"></div>
+
+  <div class="composer">
+    <div class="input-box">
+      <textarea id="input" rows="1" placeholder="问点天气，比如：杭州今天穿什么？"></textarea>
+      <button class="send" id="send" title="发送">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4z" />
+        </svg>
+      </button>
+    </div>
+    <div class="tip">数据来自 Open-Meteo · 建议仅供参考</div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// 前端逻辑：只做三件事 —— 显示消息、发请求、画天气卡片
+// ============================================================
+
+const chatEl = document.getElementById("chat");
+const inputEl = document.getElementById("input");
+const sendEl = document.getElementById("send");
+const statusText = document.getElementById("statusText");
+const dot = document.getElementById("dot");
+
+// 对话历史，每次请求都带给后端，让模型知道上文（"那明天呢"才接得上）
+const history = [];
+let busy = false;
+
+// ---------- 工具函数 ----------
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+// 极简 Markdown：只处理 **加粗**，其余按纯文本显示（避免 XSS）
+function renderText(text) {
+  return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+}
+
+function scrollToBottom() {
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+function addMessage(role, html, isError = false) {
+  const row = document.createElement("div");
+  row.className = "row " + (role === "user" ? "user" : "bot");
+  row.innerHTML = `
+    <div class="avatar">${role === "user" ? "我" : "天"}</div>
+    <div class="bubble${isError ? " error" : ""}">${html}</div>
+  `;
+  chatEl.appendChild(row);
+  scrollToBottom();
+  return row;
+}
+
+// ---------- 天气卡片 ----------
+function weatherCard(w) {
+  const c = w.current || {};
+  const days = (w.daily || []).slice(0, 3);
+  const dayHtml = days.map((d) => {
+    const label = d.date === days[0].date ? "今天" : d.date.slice(5);
+    const range = `${Math.round(d.temp_min)}° ~ ${Math.round(d.temp_max)}°`;
+    return `<div class="wc-day">
+        <div class="d">${label}</div>
+        <div class="t">${d.condition}</div>
+        <div>${range}</div>
+      </div>`;
+  }).join("");
+
+  return `
+    <div class="weather-card">
+      <div class="wc-top">
+        <div>
+          <div class="wc-city">${escapeHtml(w.city || "")}</div>
+          <div class="wc-region">${escapeHtml(w.region || "")}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="wc-temp">${Math.round(c.temperature ?? 0)}<span>°C</span></div>
+          <div class="wc-cond">${escapeHtml(c.condition || "")}</div>
+        </div>
+      </div>
+      <div class="wc-meta">
+        <div>体感<b>${Math.round(c.apparent_temperature ?? 0)}°</b></div>
+        <div>湿度<b>${c.humidity ?? "-"}%</b></div>
+        <div>风速<b>${c.wind_speed ?? "-"} km/h</b></div>
+        <div>降水<b>${c.precipitation ?? 0} mm</b></div>
+      </div>
+      <div class="wc-days">${dayHtml}</div>
+      ${w.need_umbrella ? '<div class="umbrella">☂ 今天建议带伞</div>' : ""}
+    </div>`;
+}
+
+// ---------- 空状态 ----------
+const examples = [
+  "杭州今天天气怎么样？",
+  "北京和上海哪个更冷？",
+  "明天要去跑步，适合吗？",
+];
+
+function showEmpty() {
+  chatEl.innerHTML = `
+    <div class="empty">
+      <div class="big">今天想查哪里的天气？</div>
+      <div class="sub">输入城市名就可以。我还会根据气温、降水、紫外线给出穿衣和出行建议。</div>
+      <div class="chips">
+        ${examples.map((t) => `<button class="chip">${t}</button>`).join("")}
+      </div>
+    </div>`;
+  chatEl.querySelectorAll(".chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      inputEl.value = btn.textContent;
+      sendMessage();
+    });
+  });
+}
+
+// ---------- 主流程 ----------
+async function sendMessage() {
+  const text = inputEl.value.trim();
+  if (!text || busy) return;
+
+  if (chatEl.querySelector(".empty")) chatEl.innerHTML = "";
+
+  addMessage("user", escapeHtml(text));
+  inputEl.value = "";
+  inputEl.style.height = "auto";
+  busy = true;
+  sendEl.disabled = true;
+
+  // 打字指示器
+  const loadingRow = document.createElement("div");
+  loadingRow.className = "row bot";
+  loadingRow.innerHTML = `
+    <div class="avatar">天</div>
+    <div class="bubble"><div class="typing"><i></i><i></i><i></i></div></div>`;
+  chatEl.appendChild(loadingRow);
+  scrollToBottom();
+
+  try {
+    const resp = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, history: history.slice(-8) }),
+    });
+
+    const data = await resp.json().catch(() => ({}));
+    loadingRow.remove();
+
+    if (!resp.ok) {
+      const detail = data.detail || `请求失败（${resp.status}）`;
+      addMessage("bot", escapeHtml(detail), true);
+      return;
+    }
+
+    let html = renderText(data.answer || "（模型没有返回内容）");
+    if (data.weather) html += weatherCard(data.weather);
+    addMessage("bot", html);
+
+    history.push({ role: "user", content: text });
+    history.push({ role: "assistant", content: data.answer || "" });
+    if (history.length > 20) history.splice(0, history.length - 20);
+  } catch (err) {
+    loadingRow.remove();
+    addMessage("bot", "网络出错了：" + escapeHtml(String(err)), true);
+  } finally {
+    busy = false;
+    sendEl.disabled = false;
+    inputEl.focus();
+  }
+}
+
+// 回车发送，Shift+回车换行
+inputEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+// 输入框高度自适应
+inputEl.addEventListener("input", () => {
+  inputEl.style.height = "auto";
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + "px";
+});
+
+sendEl.addEventListener("click", sendMessage);
+
+// ---------- 启动检查 ----------
+async function checkHealth() {
+  try {
+    const r = await fetch("/api/health");
+    const d = await r.json();
+    if (d.llm_configured) {
+      statusText.textContent = "已就绪";
+      dot.classList.remove("off");
+    } else {
+      statusText.textContent = "未配置模型";
+      dot.classList.add("off");
+      addMessage(
+        "bot",
+        "还没有配置大模型，所以暂时不能对话。<br><br>" +
+          "把项目里的 <strong>.env.example</strong> 复制一份改名为 <strong>.env</strong>，" +
+          "填上 <strong>LLM_API_KEY</strong>，然后重启服务（Ctrl+C 后重新运行启动命令）。<br><br>" +
+          "想先看天气数据是否正常，可以在终端试：<br>" +
+          '<strong>curl -X POST http://127.0.0.1:8000/api/weather -H "Content-Type: application/json" -d "{\\"city\\":\\"杭州\\"}"</strong>',
+        true
+      );
+    }
+  } catch {
+    statusText.textContent = "连接失败";
+    dot.classList.add("off");
+  }
+}
+
+showEmpty();
+checkHealth();
+</script>
+</body>
+</html>
