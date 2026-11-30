@@ -72,6 +72,9 @@
 
 ## 快速开始
 
+> **Windows 用户看到这里就够了**：双击 `set-key.bat` 粘贴 API Key，再双击 `start.bat`，浏览器会自动打开。
+> 下面 1~3 步是它背后实际做的事，出错时再回来看。
+
 ### 0. 准备
 
 需要 Python 3.10 以上（`python --version` 检查）。没有的话去 https://www.python.org/downloads/ 装，Windows 安装时**务必勾选 Add Python to PATH**。
