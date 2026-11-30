@@ -17,6 +17,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from openai import AuthenticationError, NotFoundError, RateLimitError
 from pydantic import BaseModel, Field
 
 from . import config
@@ -84,6 +85,30 @@ def chat(req: ChatRequest) -> dict:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except weather_api.WeatherError as exc:
         raise HTTPException(status_code=502, detail=f"天气查询失败：{exc}") from exc
+    # 把模型服务商的常见错误翻译成人话，新手看报错时能直接定位
+    except AuthenticationError as exc:
+        raise HTTPException(
+            status_code=401,
+            detail=(
+                "API Key 无效（401）。两种可能："
+                "① key 复制错了，只复制 sk- 开头那一整串，不要带引号或空格；"
+                f"② key 和地址不是一家 —— 当前地址是 {config.LLM_BASE_URL or 'OpenAI 官方'}，"
+                "请确认 key 就是这家平台签发的。"
+            ),
+        ) from exc
+    except NotFoundError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"模型不存在（404）：当前 LLM_MODEL={config.LLM_MODEL}，"
+                "这个模型名在你的服务商那边可能不叫这个，去控制台复制准确的模型名。"
+            ),
+        ) from exc
+    except RateLimitError as exc:
+        raise HTTPException(
+            status_code=429,
+            detail="请求过于频繁或账户余额不足（429）。稍等一会儿再试，或去控制台看余额。",
+        ) from exc
     except Exception as exc:  # noqa: BLE001 - 兜底，避免前端只看到 500 白屏
         raise HTTPException(
             status_code=502,
